@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>ミユ探しゲーム！</title>
+    <style>
+        body {
+            font-family: 'Hiragino Maru Gothic ProN', 'Meiryo', sans-serif;
+            color: #333;
+            text-align: center;
+            margin: 0; padding: 20px;
+            -webkit-tap-highlight-color: transparent; 
+            
+            /* 通常時の背景画像 */
+            background-image: url('BG.webp'); 
+            background-size: cover;          
+            background-position: center;     
+            background-attachment: fixed;    
+            background-color: #f0f8ff; 
+            transition: background-image 0.5s ease; /* 背景切り替えをフワッとさせる */
+        }
+        
+        /* ★ クリア時の背景切り替え */
+        body.clear-mode {
+            /* 拡張子が違う場合はここを直してください！ */
+            background-image: url('Ofice_BG.jpg') !important; 
+        }
+        
+        #game-board {
+            display: grid;
+            grid-gap: 2px;
+            justify-content: center;
+            margin: 20px auto;
+            max-width: 500px;
+            width: 95vw;
+            display: none;
+        }
+        
+        .cell {
+            aspect-ratio: 1 / 1; 
+            background-color: rgba(255, 255, 255, 0.4); 
+            border: 1px solid rgba(0, 0, 0, 0.3);       
+            border-radius: 5px;
+            display: flex;
+            align-items: center; justify-content: center;
+            font-size: clamp(14px, 4vw, 22px);
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.1s;
+            text-shadow: 1px 1px 2px white, -1px -1px 2px white, 1px -1px 2px white, -1px 1px 2px white;
+        }
+        .cell:hover { background-color: rgba(255, 255, 255, 0.7); }
+        
+        #start-screen {
+            background: rgba(255, 255, 255, 0.95);
+            max-width: 400px; margin: 0 auto;
+            padding: 30px; border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+        
+        button {
+            background-color: #87ceeb; color: white;
+            font-size: 20px; font-weight: bold;
+            padding: 15px 25px; border: none; border-radius: 10px;
+            cursor: pointer; margin-top: 10px;
+            box-shadow: 0 4px 0 #00bfff;
+            transition: 0.1s;
+        }
+        button:active { transform: translateY(4px); box-shadow: none; }
+        
+        #status {
+            background: rgba(255, 255, 255, 0.8);
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+
+        /* =========================================
+           ★ リザルト画面（ノベルゲーム風レイアウト）
+           ========================================= */
+        #result-screen {
+            display: none; /* 最初は隠す。JSで display: flex にする */
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.3); /* 背景を少しだけ暗くして文字を目立たせる */
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            flex-direction: row; /* PCでは横並び */
+            padding: 20px;
+            box-sizing: border-box;
+            backdrop-filter: blur(2px); /* 背景を少しぼかすエモい演出 */
+        }
+        
+        /* 左側の立ち絵 */
+        #miyu-stand {
+            max-height: 90vh; /* 画面の高さの90%まで */
+            max-width: 50vw;  /* 画面の幅の半分まで */
+            object-fit: contain;
+            filter: drop-shadow(0px 0px 10px rgba(255,255,255,0.5));
+        }
+
+        /* 右側（中央）のメッセージボックス */
+        #message-box {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            max-width: 500px;
+            text-align: left; /* セリフなので左揃え */
+            margin-left: 30px;
+            border: 3px solid #87ceeb;
+            position: relative;
+        }
+
+        .serif {
+            font-size: 18px;
+            line-height: 1.6;
+            margin-bottom: 15px;
+            color: #444;
+        }
+
+        .birthday-text { 
+            color: #ff69b4; 
+            font-size: 26px; 
+            font-weight: bold; 
+            margin-top: 25px; 
+            text-align: center;
+        }
+
+        .score-text {
+            text-align: center;
+            color: #888;
+            font-size: 14px;
+            margin-top: 20px;
+            border-top: 1px dashed #ccc;
+            padding-top: 10px;
+        }
+
+        /* スマホ向けのレイアウト（縦並びに切り替え） */
+        @media (max-width: 768px) {
+            #result-screen {
+                flex-direction: column;
+                justify-content: flex-end; /* 下寄せ */
+                padding: 10px;
+            }
+            #miyu-stand {
+                max-height: 50vh; /* スマホでは高さを抑える */
+                max-width: 100%;
+                margin-bottom: -30px; /* メッセージボックスに少し被せる */
+                z-index: 1;
+            }
+            #message-box {
+                margin-left: 0;
+                width: 95%;
+                z-index: 2;
+                padding: 20px;
+            }
+            .serif { font-size: 16px; }
+            .birthday-text { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+
+<audio id="bgm" src="UsagiFlap.mp3" loop></audio>
+<audio id="bgm-clear" src="PartyTIme.mp3"></audio>
+
+<!-- スタート画面 -->
+<div id="start-screen">
+    <h2>隠れたミユを探せ！</h2>
+    <p>ミユがどこかに隠れています。<br>マスをタップして探してください。</p>
+    <p>ヒント：<br>🔴絵赤いほど近い  / 🟢緑ほど遠い<br>矢印の方向にミユがいます。</p>
+    <button onclick="startGame()">ゲームスタート！</button>
+</div>
+
+<div id="status" style="display:none; font-size: 22px; font-weight: bold; margin-top: 10px;">手数: 0</div>
+<div id="game-board"></div>
+
+<!-- ★ リザルト画面（ノベルゲーム風） -->
+<div id="result-screen">
+    <!-- 左：ミユの立ち絵 -->
+    <img id="miyu-stand" src="MIYUhappy.png" alt="ミユ">
+    
+    <!-- 右：メッセージボックス -->
+    <div id="message-box">
+        <div class="serif">「あ、あの……見つけてくれて、ありがとうございます……。」</div>
+        <div class="serif">「その……今日は、かんくろのお誕生日だと伺いました。私なんかが、お祝いしてご迷惑じゃないでしょうか……？」</div>
+        <div class="serif">「……えへへ、でも、直接言えてよかったです。」</div>
+        
+        <!-- ▼ 〇〇をネッ友の名前に変更 ▼ -->
+        <div class="birthday-text">🎉 かんくろ<br>はぴば！！！ 🎉</div>
+        
+        <div class="score-text" id="result-text">クリア手数：〇手</div>
+        <div style="text-align: center;">
+            <button onclick="location.reload()">もう一度遊ぶ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const BOARD_SIZE = 10; 
+
+    let targetX, targetY; 
+    let moves = 0;        
+    let isGameOver = false;
+    let isFirstClick = true; 
+
+    function startGame() {
+        document.getElementById("start-screen").style.display = "none";
+        document.getElementById("game-board").style.display = "grid";
+        document.getElementById("status").style.display = "inline-block";
+        
+        const bgm = document.getElementById("bgm");
+        bgm.volume = 0.5;
+        bgm.play().catch(e => console.log("BGM再生ブロック:", e));
+
+        initBoard();
+    }
+
+    function initBoard() {
+        const board = document.getElementById("game-board");
+        board.innerHTML = "";
+        moves = 0;
+        isGameOver = false;
+        isFirstClick = true; 
+        document.getElementById("status").innerText = `手数: ${moves}`;
+
+        board.style.gridTemplateColumns = `repeat(${BOARD_SIZE}, 1fr)`;
+
+        for (let y = 0; y < BOARD_SIZE; y++) {
+            for (let x = 0; x < BOARD_SIZE; x++) {
+                const cell = document.createElement("div");
+                cell.className = "cell";
+                cell.onclick = () => checkCell(x, y, cell);
+                board.appendChild(cell);
+            }
+        }
+    }
+
+    function checkCell(x, y, cellElement) {
+        if (isGameOver || cellElement.innerHTML !== "") return;
+
+        if (isFirstClick) {
+            do {
+                targetX = Math.floor(Math.random() * BOARD_SIZE);
+                targetY = Math.floor(Math.random() * BOARD_SIZE);
+            } while (targetX === x && targetY === y); 
+            
+            isFirstClick = false; 
+        }
+
+        moves++;
+        document.getElementById("status").innerText = `手数: ${moves}`;
+
+        if (x === targetX && y === targetY) {
+            cellElement.innerHTML = '<img src="Clear.png" alt="ミユ" style="width: 80%; height: 80%; object-fit: contain;">';
+            cellElement.style.backgroundColor = "rgba(255, 182, 193, 0.9)"; 
+            gameClear();
+            return;
+        }
+
+        const dx = targetX - x;
+        const dy = targetY - y;
+        
+        const distance = Math.hypot(dx, dy);
+        const maxDistance = Math.hypot(BOARD_SIZE, BOARD_SIZE);
+        const ratio = distance / maxDistance; 
+        const hue = ratio * 240; 
+        
+        cellElement.style.backgroundColor = `hsla(${hue}, 100%, 75%, 0.8)`;
+
+        const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+        cellElement.innerText = getArrow(angle);
+    }
+
+    function getArrow(angle) {
+        if (angle > -22.5 && angle <= 22.5) return "→";
+        if (angle > 22.5 && angle <= 67.5) return "↘";
+        if (angle > 67.5 && angle <= 112.5) return "↓";
+        if (angle > 112.5 && angle <= 157.5) return "↙";
+        if (angle > 157.5 || angle <= -157.5) return "←";
+        if (angle > -157.5 && angle <= -112.5) return "↖";
+        if (angle > -112.5 && angle <= -67.5) return "↑";
+        if (angle > -67.5 && angle <= -22.5) return "↗";
+        return "？";
+    }
+
+    function gameClear() {
+        isGameOver = true;
+        
+        document.getElementById("bgm").pause();
+        
+        const bgmClear = document.getElementById("bgm-clear");
+        bgmClear.volume = 0.5;
+        bgmClear.play().catch(e => console.log("クリアBGMブロック:", e));
+        
+        setTimeout(() => {
+            document.getElementById("game-board").style.display = "none";
+            document.getElementById("status").style.display = "none";
+            
+            // ★ 背景画像を変更するクラスをbodyに追加
+            document.body.classList.add("clear-mode");
+            
+            // ★ リザルト画面を表示（flexを指定して横/縦並びにする）
+            document.getElementById("result-screen").style.display = "flex";
+            document.getElementById("result-text").innerText = `クリア手数：${moves}手`;
+        }, 800);
+    }
+</script>
+
+</body>
+</html>
